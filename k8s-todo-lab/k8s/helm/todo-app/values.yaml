@@ -1,0 +1,37 @@
+# ── Helm chart : todo-app ─────────────────────────────────────────────────────
+# Helm = package manager pour K8s
+# Au lieu d'avoir des fichiers YAML statiques, les valeurs sont paramétrables
+#
+# Installer :    helm install todo ./k8s/helm/todo-app
+# Mettre à jour : helm upgrade todo ./k8s/helm/todo-app --set image.tag=v2
+# Désinstaller : helm uninstall todo
+
+replicaCount: 2
+
+image:
+  repository: todo-api
+  tag: v1
+  pullPolicy: Never    # minikube : image locale
+
+service:
+  type: NodePort
+  port: 80
+  nodePort: 30080
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 128Mi
+  limits:
+    cpu: 250m
+    memory: 256Mi
+
+env:
+  APP_ENV: production
+  DB_HOST: postgres-svc
+  DB_PORT: "5432"
+  DB_NAME: tododb
+  DB_USER: todo
+
+# Surcharge pour différents environnements :
+# helm install todo ./k8s/helm/todo-app -f values-prod.yaml

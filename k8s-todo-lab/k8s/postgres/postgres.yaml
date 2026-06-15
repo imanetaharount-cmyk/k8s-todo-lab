@@ -1,0 +1,100 @@
+# ── PersistentVolumeClaim : stockage pour Postgres ───────────────────────────
+# Un PVC = une demande de stockage. minikube fournit automatiquement un PV
+# (hostPath sur la VM minikube) via le StorageClass "standard"
+#
+# Sans PVC : si le pod Postgres redémarre → toutes les données sont perdues
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-pvc
+  namespace: todo-lab
+spec:
+  accessModes:
+    - ReadWriteOnce          # un seul pod peut écrire à la fois (ok pour Postgres)
+  storageClassName: standard  # StorageClass par défaut de minikube
+  resources:
+    requests:
+      storage: 1Gi
+
+---
+# ── Deployment : postgres ─────────────────────────────────────────────────────
+# StatefulSet serait plus propre pour une DB en prod,
+# mais Deployment suffit pour apprendre (1 replica seulement)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: todo-lab
+  labels:
+    app: postgres
+spec:
+  replicas: 1            # ⚠️ Ne jamais scaler une DB comme ça en prod
+  selector:
+    matchLabels:
+      app: postgres
+  template:
+    metadata:
+      labels:
+        app: postgres
+    spec:
+      containers:
+        - name: postgres
+          image: postgres:16-alpine
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 5432
+          env:
+            - name: POSTGRES_DB
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: DB_NAME
+            - name: POSTGRES_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: todo-config
+                  key: DB_USER
+            - name: POSTGRES_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: todo-secret
+                  key: POSTGRES_PASSWORD
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "256Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+          # Monte le PVC dans le répertoire data de Postgres
+          volumeMounts:
+            - name: postgres-data
+              mountPath: /var/lib/postgresql/data
+              subPath: postgres    # subPath évite un conflit avec le répertoire racine
+          readinessProbe:
+            exec:
+              command: ["pg_isready", "-U", "todo", "-d", "tododb"]
+            initialDelaySeconds: 5
+            periodSeconds: 5
+      volumes:
+        - name: postgres-data
+          persistentVolumeClaim:
+            claimName: postgres-pvc
+
+---
+# ── Service : postgres (ClusterIP) ───────────────────────────────────────────
+# ClusterIP = accessible uniquement dans le cluster
+# Le todo-api s'y connecte via le DNS interne : postgres-svc.todo-lab.svc.cluster.local
+# (ou simplement "postgres-svc" depuis le même namespace)
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres-svc
+  namespace: todo-lab
+spec:
+  type: ClusterIP
+  selector:
+    app: postgres
+  ports:
+    - port: 5432
+      targetPort: 5432

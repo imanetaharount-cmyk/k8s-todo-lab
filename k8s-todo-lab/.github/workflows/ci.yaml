@@ -1,0 +1,57 @@
+# ── GitHub Actions : CI pipeline ──────────────────────────────────────────────
+# Ce workflow se déclenche à chaque push sur main
+# Il build l'image Docker et la pousse sur ghcr.io (GitHub Container Registry)
+#
+# Pour l'utiliser :
+#   1. Remplace "TON_USERNAME" par ton username GitHub
+#   2. Active "Read and write permissions" dans Settings > Actions > General
+#   3. L'image sera dispo sur : ghcr.io/TON_USERNAME/todo-api:latest
+
+name: Build & Push Docker image
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_NAME: ${{ github.repository_owner }}/todo-api
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write      # nécessaire pour pousser sur ghcr.io
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}   # token auto fourni par GitHub Actions
+
+      - name: Extract metadata (tags, labels)
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          tags: |
+            type=sha,prefix=sha-       # tag avec le SHA du commit
+            type=raw,value=latest,enable=${{ github.ref == 'refs/heads/main' }}
+
+      - name: Build and push
+        uses: docker/build-push-action@v5
+        with:
+          context: .
+          push: ${{ github.event_name != 'pull_request' }}   # pas de push sur PR
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha     # cache layers entre les runs
+          cache-to: type=gha,mode=max

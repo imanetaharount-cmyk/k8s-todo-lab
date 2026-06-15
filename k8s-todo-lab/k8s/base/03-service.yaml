@@ -1,0 +1,23 @@
+# ── Service : todo-api ───────────────────────────────────────────────────────
+# Un Service est une IP stable + DNS interne pour accéder aux pods
+#
+# Types :
+#   ClusterIP   → accessible uniquement DANS le cluster (défaut)
+#   NodePort    → expose un port sur le node host (accès externe basique)
+#   LoadBalancer→ crée un LB cloud (pas dispo en local sans addon)
+#
+# Ici NodePort pour accéder depuis ta machine sans Ingress
+apiVersion: v1
+kind: Service
+metadata:
+  name: todo-api-svc
+  namespace: todo-lab
+spec:
+  type: NodePort
+  selector:
+    app: todo-api        # cible les pods avec ce label
+  ports:
+    - protocol: TCP
+      port: 80           # port du Service (dans le cluster)
+      targetPort: 8000   # port du container
+      nodePort: 30080    # port sur le node (accès : minikube_ip:30080)

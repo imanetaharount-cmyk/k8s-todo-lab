@@ -1,0 +1,30 @@
+# ── ConfigMap : config non-sensible ──────────────────────────────────────────
+# kubectl apply -f k8s/base/01-configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: todo-config
+  namespace: todo-lab
+data:
+  APP_ENV: "production"
+  DB_HOST: "postgres-svc"   # nom du Service Postgres dans le cluster
+  DB_PORT: "5432"
+  DB_NAME: "tododb"
+  DB_USER: "todo"
+
+---
+# ── Secret : données sensibles (base64 encodé) ───────────────────────────────
+# Pour encoder :  echo -n "monmotdepasse" | base64
+# Pour décoder :  echo "bW9ubW90ZGVwYXNzZQ==" | base64 -d
+#
+# ⚠️  En vrai : utilise Sealed Secrets ou External Secrets Operator
+#    Ne commite JAMAIS un Secret en clair dans Git
+apiVersion: v1
+kind: Secret
+metadata:
+  name: todo-secret
+  namespace: todo-lab
+type: Opaque
+data:
+  DB_PASSWORD: c2VjcmV0    # "secret" en base64
+  POSTGRES_PASSWORD: c2VjcmV0

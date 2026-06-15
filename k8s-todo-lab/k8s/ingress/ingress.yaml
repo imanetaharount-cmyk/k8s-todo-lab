@@ -1,0 +1,28 @@
+# ── Ingress : routage HTTP vers le Service ───────────────────────────────────
+# Prérequis : activer l'addon ingress dans minikube
+#   minikube addons enable ingress
+#
+# Puis ajouter dans /etc/hosts :
+#   $(minikube ip)  todo.local
+#
+# Accès : http://todo.local/todos
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: todo-ingress
+  namespace: todo-lab
+  annotations:
+    nginx.ingress.kubernetes.io/rewrite-target: /
+spec:
+  ingressClassName: nginx
+  rules:
+    - host: todo.local
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: todo-api-svc
+                port:
+                  number: 80

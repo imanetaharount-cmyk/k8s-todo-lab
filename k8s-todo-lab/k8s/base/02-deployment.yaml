@@ -1,0 +1,68 @@
+# ── Deployment : todo-api ─────────────────────────────────────────────────────
+# kubectl apply -f k8s/base/02-deployment.yaml
+#
+# Concepts clés dans ce fichier :
+#   - replicas         : nombre de pods (essaie kubectl scale deployment/todo-api --replicas=3)
+#   - selector         : comment le Deployment trouve ses pods (via labels)
+#   - resources        : requests (garanti) vs limits (plafond)
+#   - livenessProbe    : K8s redémarre le pod si ça échoue
+#   - readinessProbe   : K8s n'envoie du trafic que si ça réussit
+#   - envFrom          : injecte TOUT le ConfigMap/Secret comme variables d'env
+#   - strategy         : RollingUpdate = 0 downtime lors d'un déploiement
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: todo-api
+  namespace: todo-lab
+  labels:
+    app: todo-api
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: todo-api          # doit matcher .spec.template.metadata.labels
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1      # max 1 pod indispo pendant la mise à jour
+      maxSurge: 1            # max 1 pod en plus pendant la mise à jour
+  template:
+    metadata:
+      labels:
+        app: todo-api
+    spec:
+      containers:
+        - name: todo-api
+          image: todo-api:v1          # image buildée localement
+          imagePullPolicy: Never      # ← crucial pour minikube (pas de registry distant)
+          ports:
+            - containerPort: 8000
+          # Inject toutes les clés du ConfigMap comme variables d'env
+          envFrom:
+            - configMapRef:
+                name: todo-config
+            - secretRef:
+                name: todo-secret
+          # Ressources : request = ce que K8s réserve, limit = le plafond
+          resources:
+            requests:
+              cpu: "100m"      # 0.1 CPU
+              memory: "128Mi"
+            limits:
+              cpu: "250m"
+              memory: "256Mi"
+          # Liveness : si ça échoue 3 fois → K8s kill + redémarre le pod
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 10
+            periodSeconds: 10
+            failureThreshold: 3
+          # Readiness : si ça échoue → K8s retire le pod du Service (stop trafic)
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
